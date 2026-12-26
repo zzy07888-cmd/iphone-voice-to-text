@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f7c948">
+<title>奶蛙录音转文字</title>
+<style>
+  :root{
+    --bg:#fff8df; --card:#ffffff; --ink:#243014; --muted:#6b7256;
+    --green:#3f7a1e; --green2:#58a832; --yellow:#f7c948; --red:#d64545;
+    --line:#e7dfc2; --soft:#f4f8e8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  body{padding:calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}
+  .wrap{max-width:720px;margin:0 auto}
+  header{display:flex;align-items:center;gap:10px;margin:2px 2px 12px}
+  .frog{font-size:34px;line-height:1}
+  h1{font-size:22px;margin:0}
+  .sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(80,70,20,.06)}
+  .warn{display:none;background:#fff1f1;border:1px solid #f3c2c2;color:#8c2b2b;
+    border-radius:14px;padding:11px 13px;font-size:14px;line-height:1.55;margin-bottom:12px}
+  .warn.show{display:block}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .mode{border:2px solid var(--line);background:#fff;border-radius:14px;padding:11px 6px;
+    font-size:16px;font-weight:700;color:var(--muted);cursor:pointer}
+  .mode.on{border-color:var(--green2);background:var(--soft);color:var(--green)}
+  .mode small{display:block;font-size:12px;font-weight:400;margin-top:3px}
+  #bigBtn{width:100%;border:0;border-radius:20px;padding:22px 10px;cursor:pointer;
+    background:linear-gradient(180deg,#67bd3d,#478c24);color:#fff;
+    font-size:24px;font-weight:800;letter-spacing:1px;
+    box-shadow:0 6px 16px rgba(71,140,36,.35)}
+  #bigBtn:active{transform:scale(.99)}
+  #bigBtn.rec{background:linear-gradient(180deg,#e05a5a,#c73a3a);
+    box-shadow:0 6px 16px rgba(199,58,58,.35)}
+  #bigBtn:disabled{opacity:.55}
+  .status{margin-top:11px;font-size:15px;line-height:1.55;min-height:24px}
+  .status .dot{display:inline-block;width:10px;height:10px;border-radius:50%;
+    background:#bbb;margin-right:7px;vertical-align:1px}
+  .status.live .dot{background:var(--red);animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .meter{height:8px;background:#eee7cf;border-radius:99px;overflow:hidden;margin-top:9px;display:none}
+  .meter.show{display:block}
+  .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--yellow),var(--green2));
+    border-radius:99px;transition:width .08s}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .row + .row{margin-top:9px}
+  select{font-size:15px;padding:9px 10px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink)}
+  label.chk{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  label.chk input{width:18px;height:18px;accent-color:var(--green2)}
+  textarea{width:100%;min-height:230px;border:1px solid var(--line);border-radius:14px;
+    padding:13px;font-size:18px;line-height:1.75;color:var(--ink);background:#fffdf4;
+    resize:vertical;outline:none}
+  textarea:focus{border-color:var(--green2)}
+  .count{font-size:13px;color:var(--muted);margin-top:7px}
+  button.act{border:1px solid var(--line);background:#fff;border-radius:12px;
+    padding:11px 15px;font-size:16px;font-weight:700;color:var(--ink);cursor:pointer}
+  button.act.primary{background:var(--yellow);border-color:#e3b62e}
+  button.act.green{background:var(--green2);border-color:var(--green2);color:#fff}
+  button.act:disabled{opacity:.5}
+  button.act.danger{color:var(--red)}
+  audio{width:100%;margin-top:10px;display:none}
+  audio.show{display:block}
+  .hint{font-size:13.5px;color:var(--muted);line-height:1.65}
+  .hint b{color:var(--ink)}
+  .histItem{border:1px solid var(--line);border-radius:13px;padding:10px 12px;margin-top:9px;background:#fffdf4}
+  .histItem .t{font-size:12.5px;color:var(--muted);margin-bottom:4px}
+  .histItem .p{font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .histItem .row{margin-top:8px}
+  .histItem button{padding:7px 12px;font-size:14px}
+  details summary{font-size:15px;font-weight:700;cursor:pointer;padding:2px 0}
+  .toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));
+    transform:translateX(-50%) translateY(20px);background:#243014;color:#fff;
+    padding:11px 18px;border-radius:99px;font-size:15px;opacity:0;pointer-events:none;
+    transition:.25s;max-width:88vw;text-align:center;z-index:9}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="frog">🐸</div>
+    <div>
+      <h1>奶蛙录音转文字</h1>
+      <div class="sub">点一下说话，文字自己出来 · 草稿自动存在本机</div>
+    </div>
+  </header>
+
+  <div class="warn" id="secureWarn">
+    ⚠️ 现在不是安全连接（HTTPS），iPhone 会拒绝麦克风。<br>
+    请把这个文件放到 <b>GitHub Pages</b> 这类 HTTPS 网址上再用 Safari 打开，
+    不要在「文件」App 里直接打开。打开后点 Safari 分享按钮 →「添加到主屏幕」，以后像 App 一样点开。
+  </div>
+
+  <div class="card">
+    <div class="modes">
+      <button class="mode on" id="modeLive" type="button">🎙️ 实时转文字<small>边说边出字 · 首选</small></button>
+      <button class="mode" id="modeRec" type="button">⏺️ 录音后转<small>先录音 · 再转写</small></button>
+    </div>
+
+    <button id="bigBtn" type="button">🎙️ 开始说话</button>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">准备好了，点上面按钮开始。</span></div>
+    <div class="meter" id="meter"><i id="meterBar"></i></div>
+
+    <div class="row" style="margin-top:12px">
+      <select id="lang" aria-label="语言">
+        <option value="zh-CN" selected>普通话</option>
+        <option value="zh-TW">繁体中文</option>
+        <option value="en-US">English</option>
+        <option value="ja-JP">日本語</option>
+        <option value="ko-KR">한국어</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="autoPunct" checked>自动加句号</label>
+      <span class="hint" id="compat"></span>
+    </div>
+
+    <div id="recTools" style="display:none">
+      <audio id="player" controls playsinline></audio>
+      <div class="row" style="margin-top:10px">
+        <button class="act green" id="whisperBtn" type="button" disabled>✍️ 把录音转成文字</button>
+        <button class="act" id="saveAudioBtn" type="button" disabled>保存录音</button>
+        <button class="act" id="importBtn" type="button">导入音频文件</button>
+        <input type="file" id="fileInput" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.webm" hidden>
+      </div>
+      <div class="row">
+        <select id="model" aria-label="转写模型">
+          <option value="Xenova/whisper-tiny" selected>快（tiny，首次下载约40MB）</option>
+          <option value="Xenova/whisper-base">准一点（base，首次下载约80MB，慢）</option>
+        </select>
+      </div>
+      <div class="hint" style="margin-top:8px">
+        录音后转写在本机浏览器里算，不上传录音；第一次要联网下载模型，建议连 Wi-Fi。
+        iPhone 上转写比录音时长慢，长录音（超过10分钟）可能很慢或失败，短句更稳。
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <textarea id="text" placeholder="转出来的文字会出现在这里，可以直接改…"></textarea>
+    <div class="count" id="count">0 字</div>
+    <div class="row" style="margin-top:10px">
+      <button class="act primary" id="copyBtn" type="button">📋 复制全文</button>
+      <button class="act" id="shareBtn" type="button">分享</button>
+      <button class="act" id="saveHistBtn" type="button">存到本机记录</button>
+      <button class="act danger" id="clearBtn" type="button">清空</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <details id="histBox">
+      <summary>📚 本机记录（<span id="histCount">0</span>）</summary>
+      <div id="histList"><div class="hint" style="margin-top:8px">还没有记录。转完点「存到本机记录」就会留在这里，只存在这台手机的浏览器里。</div></div>
+    </details>
+  </div>
+
+  <div class="card hint">
+    <b>怎么用最省事：</b>用 Safari 打开本页（HTTPS）→ 分享 → 添加到主屏幕。
+    以后点图标 → 点「开始说话」→ 说完点「停止」→ 点「复制全文」粘到任何地方。<br>
+    <b>实时转文字</b>用的是系统语音识别，需要联网，识别在系统服务里完成；
+    <b>录音后转</b>在本机算、不上传，但首次要下载模型且较慢。
+    麦克风第一次会弹窗，点「允许」。锁屏或切到别的 App，识别会停，回来再点一次即可，文字不会丢。
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const textEl = $('text'), statusEl = $('status'), statusText = $('statusText');
+const bigBtn = $('bigBtn'), meter = $('meter'), meterBar = $('meterBar');
+
+let mode = 'live';            // live | rec
+let committed = localStorage.getItem('nw_draft') || '';
+let interim = '';
+textEl.value = committed;
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+function setStatus(msg, live=false){
+  statusText.textContent = msg;
+  statusEl.classList.toggle('live', live);
+}
+function renderText(){
+  textEl.value = committed + interim;
+  $('count').textContent = textEl.value.replace(/\s/g,'').length + ' 字';
+  localStorage.setItem('nw_draft', committed);
+}
+textEl.addEventListener('input', ()=>{
+  if(!wantLive){ committed = textEl.value; interim=''; renderText(); }
+});
+renderText();
+
+if(!window.isSecureContext) $('secureWarn').classList.add('show');
+
+/* ---------- 模式切换 ---------- */
+function setMode(m){
+  if(wantLive || recording){ toast('先停止当前录音再切换'); return; }
+  mode = m;
+  $('modeLive').classList.toggle('on', m==='live');
+  $('modeRec').classList.toggle('on', m==='rec');
+  $('recTools').style.display = m==='rec' ? 'block' : 'none';
+  bigBtn.textContent = m==='live' ? '🎙️ 开始说话' : '⏺️ 开始录音';
+  setStatus(m==='live' ? '准备好了，点上面按钮开始说话。' : '点上面按钮开始录音，录完再转文字。');
+}
+$('modeLive').onclick = ()=>setMode('live');
+$('modeRec').onclick = ()=>setMode('rec');
+
+/* ---------- 实时识别 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, wantLive = false, restartTimer = null, restartFails = 0;
+
+$('compat').textContent =
+  '实时识别' + (SR ? '可用' : '不可用') + ' · 录音' +
+  ((navigator.mediaDevices && window.MediaRecorder) ? '可用' : '不可用');
+if(!SR) setStatus('这个浏览器不支持实时识别，请切到「录音后转」，或用 Safari 打开。');
+
+function punct(s){
+  s = s.trim();
+  if(!s) return '';
+  if($('autoPunct').checked && $('lang').value.startsWith('zh') &&
+     s.length >= 6 && !/[。！？；：、,.!?;:\n]$/.test(s)) s += '。';
+  return s;
+}
+function makeRec(){
+  const r = new SR();
+  r.lang = $('lang').value;
+  r.continuous = true;
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+  r.onresult = e=>{
+    restartFails = 0;
+    let fin = '', inter = '';
+    for(let i=e.resultIndex; i<e.results.length; i++){
+      const res = e.results[i];
+      if(res.isFinal) fin += res[0].transcript; else inter += res[0].transcript;
+    }
+    if(fin){
+      const p = punct(fin);
+      if(p) committed += (committed && !committed.endsWith('\n') ? '' : '') + p;
+    }
+    interim = inter;
+    renderText();
+    setStatus(interim ? '正在听：' + interim : '正在听，说吧…', true);
+  };
+  r.onerror = e=>{
+    const err = e.error || '';
+    if(err === 'no-speech' || err === 'aborted') return; // onend 里自动续
+    if(err === 'not-allowed' || err === 'service-not-allowed'){
+      wantLive = false; syncBigBtn();
+      setStatus('麦克风没允许。去 设置 → Safari → 麦克风 允许后，再点开始。');
+    } else if(err === 'audio-capture'){
+      wantLive = false; syncBigBtn();
+      setStatus('没找到麦克风，或被别的 App 占着。关掉占用麦克风的 App 再试。');
+    } else if(err === 'network'){
+      setStatus('网络不稳，识别断了，正在自动重连…', true);
+    } else {
+      setStatus('识别出错（' + err + '），正在自动重连…', true);
+    }
+  };
+  r.onend = ()=>{
+    interim = ''; renderText();
+    if(!wantLive) return;
+    // iPhone 上识别常在停顿后自己结束：自动续上，用户不用反复点
+    restartTimer = setTimeout(()=>{
+      if(!wantLive) return;
+      try{ rec = makeRec(); rec.start(); }
+      catch(_){
+        if(++restartFails >= 3){
+          wantLive = false; syncBigBtn();
+          setStatus('识别停了，点「开始说话」继续，文字没丢。');
+        } else {
+          restartTimer = setTimeout(()=>{ if(wantLive) startLive(); }, 600);
+        }
+      }
+    }, 250);
+  };
+  return r;
+}
+function startLive(){
+  if(!SR){ toast('不支持实时识别，切「录音后转」'); return; }
+  wantLive = true; restartFails = 0;
+  try{ rec = makeRec(); rec.start(); }
+  catch(_){ setStatus('没启动起来，再点一次试试。'); wantLive=false; }
+  syncBigBtn();
+  if(wantLive) setStatus('正在听，说吧…', true);
+}
+function stopLive(){
+  wantLive = false;
+  clearTimeout(restartTimer);
+  try{ rec && rec.stop(); }catch(_){}
+  interim = ''; renderText(); syncBigBtn();
+  setStatus('停了。文字在下面，可复制或继续说。');
+}
+
+/* ---------- 录音（录音后转） ---------- */
+let recording = false, mediaRecorder = null, chunks = [], audioBlob = null;
+let audioCtx = null, analyser = null, meterRaf = 0, recStart = 0, timerInt = 0, micStream = null;
+
+function fmtTime(ms){
+  const s = Math.floor(ms/1000);
+  return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+}
+async function startRecord(){
+  try{
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio:{ echoCancellation:true, noiseSuppression:true }});
+  }catch(_){
+    setStatus('麦克风没允许。去 设置 → Safari → 麦克风 允许后，再点开始。');
+    return;
+  }
+  chunks = [];
+  const mime = ['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg']
+    .find(m=>{ try{ return MediaRecorder.isTypeSupported(m); }catch(_){ return false; } });
+  mediaRecorder = new MediaRecorder(micStream, mime ? {mimeType:mime} : undefined);
+  mediaRecorder.ondataavailable = e=>{ if(e.data && e.data.size) chunks.push(e.data); };
+  mediaRecorder.onstop = ()=>{
+    audioBlob = new Blob(chunks, {type: mediaRecorder.mimeType || 'audio/mp4'});
+    const url = URL.createObjectURL(audioBlob);
+    const player = $('player'); player.src = url; player.classList.add('show');
+    $('whisperBtn').disabled = false;
+    $('saveAudioBtn').disabled = false;
+    setStatus('录好了（' + fmtTime(Date.now()-recStart) + '）。点「把录音转成文字」。');
+  };
+  mediaRecorder.start(1000);
+  recording = true; recStart = Date.now();
+  syncBigBtn(); meter.classList.add('show');
+  try{
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaStreamSource(micStream);
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 256;
+    src.connect(analyser);
+    const buf = new Uint8Array(analyser.frequencyBinCount);
+    const loop = ()=>{
+      if(!recording) return;
+      analyser.getByteTimeDomainData(buf);
+      let peak = 0;
+      for(const v of buf) peak = Math.max(peak, Math.abs(v-128)/128);
+      meterBar.style.width = Math.min(100, peak*160) + '%';
+      meterRaf = requestAnimationFrame(loop);
+    };
+    loop();
+  }catch(_){}
+  timerInt = setInterval(()=>setStatus('录音中 ' + fmtTime(Date.now()-recStart) + '，点按钮停止。', true), 500);
+  setStatus('录音中 00:00，点按钮停止。', true);
+}
+function stopRecord(){
+  recording = false;
+  clearInterval(timerInt); cancelAnimationFrame(meterRaf);
+  meter.classList.remove('show'); meterBar.style.width = '0';
+  try{ mediaRecorder && mediaRecorder.state !== 'inactive' && mediaRecorder.stop(); }catch(_){}
+  try{ micStream && micStream.getTracks().forEach(t=>t.stop()); }catch(_){}
+  try{ audioCtx && audioCtx.close(); }catch(_){}
+  syncBigBtn();
+}
+
+function syncBigBtn(){
+  const on = wantLive || recording;
+  bigBtn.classList.toggle('rec', on);
+  bigBtn.textContent = on
+    ? (mode==='live' ? '⏹️ 停止' : '⏹️ 停止录音')
+    : (mode==='live' ? '🎙️ 开始说话' : '⏺️ 开始录音');
+}
+bigBtn.onclick = ()=>{
+  if(mode==='live') wantLive ? stopLive() : startLive();
+  else recording ? stopRecord() : startRecord();
+};
+$('lang').onchange = ()=>{ if(wantLive){ stopLive(); startLive(); } };
+
+/* ---------- 导入 / 保存录音 ---------- */
+$('importBtn').onclick = ()=>$('fileInput').click();
+$('fileInput').onchange = e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  audioBlob = f;
+  const player = $('player');
+  player.src = URL.createObjectURL(f); player.classList.add('show');
+  $('whisperBtn').disabled = false;
+  $('saveAudioBtn').disabled = false;
+  setStatus('已导入「' + f.name + '」，点「把录音转成文字」。');
+};
+$('saveAudioBtn').onclick = async ()=>{
+  if(!audioBlob) return;
+  const ext = (audioBlob.type.includes('mp4') || audioBlob.type.includes('m4a')) ? 'm4a'
+    : audioBlob.type.includes('webm') ? 'webm'
+    : audioBlob.type.includes('ogg') ? 'ogg' : 'm4a';
+  const file = new File([audioBlob], '录音-' + Date.now() + '.' + ext, {type: audioBlob.type});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file]}); return; }catch(_){}
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(audioBlob); a.download = file.name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+};
+
+/* ---------- 本机 Whisper 转写 ---------- */
+let transcriber = null, transcriberModel = '';
+async function decodeTo16k(blob){
+  const buf = await blob.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  let decoded;
+  try{ decoded = await ctx.decodeAudioData(buf); }
+  finally{ try{ ctx.close(); }catch(_){} }
+  if(decoded.duration > 900) throw new Error('录音太长（超过15分钟），请分段录再转。');
+  const frames = Math.max(1, Math.ceil(decoded.duration * 16000));
+  const off = new OfflineAudioContext(1, frames, 16000);
+  const src = off.createBufferSource(); src.buffer = decoded;
+  src.connect(off.destination); src.start();
+  const rendered = await off.startRendering();
+  return rendered.getChannelData(0);
+}
+$('whisperBtn').onclick = async ()=>{
+  if(!audioBlob){ toast('先录音或导入音频'); return; }
+  const btn = $('whisperBtn');
+  btn.disabled = true; bigBtn.disabled = true;
+  const t0 = Date.now();
+  try{
+    setStatus('正在准备转写…', true);
+    const audio = await decodeTo16k(audioBlob);
+    const model = $('model').value;
+    if(!transcriber || transcriberModel !== model){
+      setStatus('首次使用要下载模型（连 Wi-Fi 更好），下载中…', true);
+      const { pipeline, env } = await import(
+        'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+      env.allowLocalModels = false;
+      transcriber = await pipeline('automatic-speech-recognition', model, {
+        quantized: true,
+        progress_callback: p=>{
+          if(p && p.status === 'progress' && p.total){
+            setStatus('下载模型 ' + Math.round(p.loaded/p.total*100) + '%…', true);
+          }
+        }
+      });
+      transcriberModel = model;
+    }
+    setStatus('正在转写，录音越长等越久，别锁屏…', true);
+    const langMap = {'zh-CN':'chinese','zh-TW':'chinese','en-US':'english',
+                     'ja-JP':'japanese','ko-KR':'korean'};
+    const out = await transcriber(audio, {
+      chunk_length_s: 30, stride_length_s: 5,
+      language: langMap[$('lang').value] || 'chinese',
+      task: 'transcribe'
+    });
+    const txt = (out && out.text ? out.text : '').trim();
+    if(!txt){ setStatus('没听清，没转出文字。靠近一点、安静点再录一次。'); return; }
+    committed += (committed && !committed.endsWith('\n') ? '\n' : '') + txt;
+    interim = ''; renderText();
+    setStatus('转好了（用了 ' + Math.round((Date.now()-t0)/1000) + ' 秒）。文字在下面。');
+    toast('转好了');
+  }catch(err){
+    setStatus('转写失败：' + (err && err.message ? err.message : err) +
+      '。检查网络后重试，或切「实时转文字」。');
+  }finally{
+    btn.disabled = false; bigBtn.disabled = false;
+  }
+};
+
+/* ---------- 复制 / 分享 / 清空 ---------- */
+$('copyBtn').onclick = async ()=>{
+  const t = textEl.value.trim();
+  if(!t){ toast('还没有文字'); return; }
+  try{ await navigator.clipboard.writeText(t); toast('已复制，去粘贴吧'); }
+  catch(_){
+    textEl.focus(); textEl.select();
+    try{ document.execCommand('copy'); toast('已复制，去粘贴吧'); }
+    catch(__){ toast('复制失败，长按文字手动复制'); }
+  }
+};
+$('shareBtn').onclick = async ()=>{
+  const t = textEl.value.trim();
+  if(!t){ toast('还没有文字'); return; }
+  if(navigator.share){ try{ await navigator.share({text:t}); }catch(_){} }
+  else $('copyBtn').click();
+};
+$('clearBtn').onclick = ()=>{
+  if(!textEl.value.trim()) return;
+  if(!confirm('清空下面的文字？存到本机记录里的不受影响。')) return;
+  committed = ''; interim = ''; renderText(); toast('已清空');
+};
+
+/* ---------- 本机记录 ---------- */
+function loadHist(){
+  try{ return JSON.parse(localStorage.getItem('nw_hist') || '[]'); }catch(_){ return []; }
+}
+function renderHist(){
+  const list = loadHist();
+  $('histCount').textContent = list.length;
+  const box = $('histList');
+  if(!list.length){
+    box.innerHTML = '<div class="hint" style="margin-top:8px">还没有记录。转完点「存到本机记录」就会留在这里，只存在这台手机的浏览器里。</div>';
+    return;
+  }
+  box.innerHTML = '';
+  list.forEach((item, idx)=>{
+    const div = document.createElement('div'); div.className = 'histItem';
+    const t = document.createElement('div'); t.className = 't';
+    t.textContent = new Date(item.ts).toLocaleString('zh-CN');
+    const p = document.createElement('div'); p.className = 'p'; p.textContent = item.text;
+    const row = document.createElement('div'); row.className = 'row';
+    const use = document.createElement('button'); use.className = 'act'; use.textContent = '放到上面';
+    use.onclick = ()=>{ committed = item.text; interim=''; renderText(); window.scrollTo({top:0,behavior:'smooth'}); };
+    const cp = document.createElement('button'); cp.className = 'act'; cp.textContent = '复制';
+    cp.onclick = async ()=>{ try{ await navigator.clipboard.writeText(item.text); toast('已复制'); }catch(_){ toast('复制失败'); } };
+    const del = document.createElement('button'); del.className = 'act danger'; del.textContent = '删除';
+    del.onclick = ()=>{
+      const l = loadHist(); l.splice(idx,1);
+      localStorage.setItem('nw_hist', JSON.stringify(l)); renderHist();
+    };
+    row.append(use, cp, del);
+    div.append(t, p, row);
+    box.appendChild(div);
+  });
+}
+$('saveHistBtn').onclick = ()=>{
+  const t = textEl.value.trim();
+  if(!t){ toast('还没有文字'); return; }
+  const list = loadHist();
+  list.unshift({ts: Date.now(), text: t});
+  localStorage.setItem('nw_hist', JSON.stringify(list.slice(0, 100)));
+  renderHist(); toast('已存到本机记录');
+};
+renderHist();
+
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden) localStorage.setItem('nw_draft', committed);
+});
+</script>
+</body>
+</html>
